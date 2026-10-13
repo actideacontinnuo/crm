@@ -38,7 +38,7 @@ async function counts() { const o = {}; for (const t of ['usuarios','clientes','
     r = await call('POST', '/api/ops', { desc: 'E2E Evento', clienteId: cli.id, fechaEvento: '2099-01-01', cotizado: 100000, status: 'En Producción' });
     const op = r.b; track('ops', op?.id);
     ok(r.s === 200 && op.numero === `${cli.codigo}-01`, 'OP con número código-01', r.b);
-    ok(op.propietario === 'Natalia Gama' && op.comision === 15 && op.utilidad === 100000, 'OP hereda roles/comisión, utilidad = cotizado');
+    ok(op.propietario === 'Natalia Gama' && op.comision === 15 && op.utilidadBruta === 100000 && op.utilidad === 85000, 'OP hereda roles/comisión; utilidad después de comisión = 100,000 − 15%');
     r = await call('POST', '/api/ops', { desc: 'E2E 2', clienteId: cli.id, cotizado: 1 }); track('ops', r.b?.id);
     ok(r.b?.numero === `${cli.codigo}-02`, 'segunda OP → -02', r.b?.numero);
 
@@ -56,14 +56,14 @@ async function counts() { const o = {}; for (const t of ['usuarios','clientes','
     ok(r.s === 200 && prov.factura.startsWith('Sí'), 'proveedor creado');
     r = await call('POST', '/api/deudas', { concepto: 'E2E Audio', provId: prov.id, opId: op.id, montoConIva: 11600, fechaAcordada: '2099-01-02' }); const de = r.b; track('deudas', de?.id);
     ok(r.s === 200 && de.monto === 10000 && de.status === 'pendiente' && de.provId === prov.id, 'deuda 11,600 con IVA → neto 10,000', de);
-    let g = await call('GET', `/api/ops/${op.id}`); ok(g.b.utilidad === 90000 && g.b.costosReales === 10000, 'utilidad OP = 100,000 − 10,000', g.b);
+    let g = await call('GET', `/api/ops/${op.id}`); ok(g.b.utilidadBruta === 90000 && g.b.comisionMonto === 13500 && g.b.utilidad === 76500 && g.b.costosReales === 10000, 'utilidad OP = (100,000 − 10,000) − comisión 15% = 76,500', g.b);
     // concurrencia: dos abonos de 8,000 sobre 11,600 al mismo tiempo → solo uno debe entrar
     const [a1, a2] = await Promise.all([call('POST', `/api/deudas/${de.id}/abonar`, { montoConIva: 8000 }), call('POST', `/api/deudas/${de.id}/abonar`, { montoConIva: 8000 })]);
     ok([a1.s, a2.s].sort().join() === '200,400', 'abonos simultáneos: uno pasa y otro se rechaza (sin sobrepago)', [a1.s, a2.s]);
     r = await call('POST', `/api/deudas/${de.id}/abonar`, { montoConIva: 3600 });
     ok(r.s === 200 && r.b.status === 'pagado' && r.b.pagadoConIva === 11600 && r.b.debemosConIva === 0, 'abono final → pagado exacto 11,600', r.b);
     g = await call('GET', '/api/deudas'); ok(g.b.filter(d => d.concepto === 'E2E Audio').length === 1, 'sigue habiendo UNA sola deuda (sin duplicados)');
-    g = await call('GET', `/api/ops/${op.id}`); ok(g.b.utilidad === 90000, 'utilidad no se movió al pagar');
+    g = await call('GET', `/api/ops/${op.id}`); ok(g.b.utilidad === 76500, 'utilidad no se movió al pagar');
     r = await call('PATCH', `/api/deudas/${de.id}`, { status: 'pendiente' }); ok(r.b.status === 'pagado', 'status no se puede forzar por PATCH');
 
     console.log('\n[4] Cobros a cliente');

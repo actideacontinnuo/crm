@@ -76,7 +76,7 @@ async function renderComercial() {
         return `<div style="margin-bottom:16px"><div style="display:flex;align-items:center;gap:9px;margin-bottom:7px">${avatarHTML(d.name, 28)}<span style="font-weight:600;font-size:13px;flex:1">${esc(d.short)}</span><span class="m" style="font-weight:700;color:${col}">${p}%</span></div><div class="prog" style="height:8px"><div class="prog-fill" style="width:${Math.min(p, 100)}%;background:linear-gradient(90deg,${d.color},${d.color}cc)"></div></div><div style="display:flex;justify-content:space-between;margin-top:4px"><span class="kpi-bar-meta">${fmxK(d.cerrado)} cerrado</span><span class="kpi-bar-meta">obj. ${fmxK(d.objetivo)}</span></div></div>`;
       }).join('')}</div></div>
     </div>
-    <div class="tbl-wrap"><table class="tbl"><thead><tr><th>EJECUTIVO</th><th>CERRADO</th><th>EN PRODUCCIÓN</th><th>PROSPECTOS</th><th>UTILIDAD</th><th>% CIERRE</th><th>OBJETIVO</th><th>CUMPLIMIENTO</th></tr></thead><tbody>
+    <div class="tbl-wrap"><table class="tbl"><thead><tr><th>EJECUTIVO</th><th>CERRADO</th><th>EN PRODUCCIÓN</th><th>PROSPECTOS</th><th title="Después de la comisión del ejecutivo">UTILIDAD NETA</th><th>% CIERRE</th><th>OBJETIVO</th><th>CUMPLIMIENTO</th></tr></thead><tbody>
     ${data.map(d => {
       const cump = Math.round(d.cerrado / d.objetivo * 100);
       return `<tr>

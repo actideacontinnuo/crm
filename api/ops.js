@@ -19,7 +19,9 @@ function toObj(row) {
     fechaEvento: row.fechaEvento ?? null,
     cotizado:   Number(row.cotizado) || 0,
     cobrado:    Number(row.cobrado) || 0,
-    utilidad:   Number(row.utilidad) || 0,
+    utilidad:   0,            // la calcula withUtilidadReal: DESPUÉS de la comisión
+    utilidadBruta: 0,         // antes de comisión
+    comisionMonto: 0,
     status:     row.status || '',
     bono:       row.bono || '',
     // % de comisión del ejecutivo — heredado del Cliente al crear la OP (Regla
@@ -83,10 +85,23 @@ async function _generarNumeroOP(clienteId, codigoCliente, saltos = 0) {
   return `${codigoCliente}-${consecutivo}`;
 }
 
-// Utilidad = cotizado − costos reales de proveedores (Deudas ligadas a la OP).
-// ÚNICA fuente de verdad para toda la app (Dashboard, Estado de Resultados,
-// Comercial, tabla de OPs, comisión 7.5%) — ya NO se captura a mano ni se
-// autocompleta con un porcentaje inventado al marcar la OP como Ejecutada.
+// Utilidad = cotizado − costos reales de proveedores (Deudas ligadas a la OP) −
+// COMISIÓN del ejecutivo. ÚNICA fuente de verdad para toda la app (Dashboard,
+// Estado de Resultados, Comercial, Reportes, tabla de OPs, Control de Pagos).
+//   utilidadBruta = cotizado − costos netos          (antes de comisión)
+//   comisionMonto = utilidadBruta × % de la OP       (el % es fijo desde que se
+//                   crea el cliente: 15% con propietario ejecutivo, 0% con
+//                   socios, manual con "Externo"). Sin comisión si no hay utilidad.
+//   utilidad      = utilidadBruta − comisionMonto    (la que muestra todo el OS)
+// Ya NO se captura a mano ni se autocompleta con un porcentaje inventado.
+function calcularUtilidad(cotizado, costos, comisionPct) {
+  const utilidadBruta = Math.round((Number(cotizado) || 0) - (Number(costos) || 0));
+  const pct = Number(comisionPct) || 0;
+  const comisionMonto = pct > 0 && utilidadBruta > 0 ? Math.round(utilidadBruta * pct) / 100 : 0;
+  const utilidad = Math.round(utilidadBruta - comisionMonto);
+  return { utilidadBruta, comisionMonto, utilidad };
+}
+
 async function withUtilidadReal(objs) {
   let deudas;
   try {
@@ -103,7 +118,7 @@ async function withUtilidadReal(objs) {
   });
   return objs.map(o => ({
     ...o,
-    utilidad: Math.round((o.cotizado || 0) - (costosPorOP[o.id] || 0)),
+    ...calcularUtilidad(o.cotizado, costosPorOP[o.id], o.comision),
     costosReales: costosPorOP[o.id] || 0,
   }));
 }

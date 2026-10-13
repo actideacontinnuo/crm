@@ -59,7 +59,9 @@ async function archivarSim() {
   return n;
 }
 
-const OPS = {}; // bookkeeping esperado por OP: { id, cot, cobrado, costoNeto }
+const OPS = {}; // bookkeeping esperado por OP: { id, cot, cobrado, costoNeto, comision }
+// Utilidad esperada DESPUÉS de comisión (misma regla que api/ops.js): comisión solo si hay utilidad positiva
+const utilEsperada = e => { const bruta = Math.round(e.cot - e.costoNeto); const pct = Number(e.comision) || 0; const com = pct > 0 && bruta > 0 ? Math.round(bruta * pct) / 100 : 0; return { bruta, com, neta: Math.round(bruta - com) }; };
 const pdf = () => new Blob([Buffer.from('%PDF-1.4 simulacion')], { type: 'application/pdf' });
 const xlsx = () => new Blob([Buffer.from('PK simulacion')], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
 
@@ -84,7 +86,7 @@ async function convertir(p, token, extra = {}) { // igual que convertirACliente(
 }
 async function op(token, cli, desc, cotizado, book) {
   const r = await call('POST', '/api/ops', { desc, clienteId: cli.id, ejec: cli.ejecAsignado || cli.ejecCuenta, fechaEvento: MES + '-15', cotizado, status: 'En Producción' }, token);
-  if (r.s === 200) OPS[r.b.id] = { id: r.b.id, desc, cot: cotizado, cobrado: 0, costoNeto: 0, ...book };
+  if (r.s === 200) OPS[r.b.id] = { id: r.b.id, desc, cot: cotizado, cobrado: 0, costoNeto: 0, comision: r.b.comision, ...book };
   return r;
 }
 async function proveedor(nombre) { return (await call('POST', '/api/proveedores', { nombre, rfc: 'SIM010101AA1', emiteFactura: true, cond: 'Contado' })).b; }
@@ -101,9 +103,9 @@ async function cobro(token, o, concepto, monto, status, { extra = false, fecha =
 }
 async function verificarOP(o, msg) {
   const e = OPS[o.id]; const g = await call('GET', `/api/ops/${o.id}`);
-  const utilEsp = Math.round(e.cot - e.costoNeto);
+  const utilEsp = utilEsperada(e).neta;
   ok(g.s === 200 && igual(g.b.cobrado, Math.round(e.cobrado)), `${msg}: cobrado = ${Math.round(e.cobrado).toLocaleString()}`, { real: g.b?.cobrado, esperado: e.cobrado });
-  ok(igual(g.b.utilidad, utilEsp), `${msg}: utilidad = cotizado − costos netos = ${utilEsp.toLocaleString()}`, { real: g.b?.utilidad, esperado: utilEsp });
+  ok(igual(g.b.utilidad, utilEsp), `${msg}: utilidad después de comisión = ${utilEsp.toLocaleString()}`, { real: g.b?.utilidad, esperado: utilEsp });
   ok(igual(g.b.costosReales, e.costoNeto), `${msg}: costos reales = ${e.costoNeto.toFixed(2)}`, { real: g.b?.costosReales });
   return g.b;
 }
@@ -120,7 +122,7 @@ async function sim1() {
   const pf = await call('GET', `/api/prospectos/${p.id}`, null, T.ximena); ok(pf.b.status === 'Convertido', 'prospecto queda "Convertido"', pf.b.status);
   r = await op(T.ximena, cli, 'SIM-Congreso Norte', 300000); const o = r.b;
   ok(r.s === 200 && o.numero === `${cli.codigo}-01` && o.propietario === 'Ximena' && o.comision === 15, 'OP: número código-01, hereda propietario y comisión', o);
-  ok(o.utilidad === 300000, 'OP nueva sin costos: utilidad = cotizado', o.utilidad);
+  ok(o.utilidadBruta === 300000 && o.utilidad === 255000, 'OP nueva sin costos: utilidad = 300,000 − comisión 15% = 255,000', [o.utilidadBruta, o.utilidad]);
   const form = new FormData(); form.append('cotId', 'SIM-COT-1'); form.append('opId', o.id); form.append('clienteId', cli.id); form.append('version', 'v1'); form.append('pdf', pdf(), 'sim1.pdf'); form.append('excel', xlsx(), 'sim1.xlsx');
   r = await call('POST', '/api/cotizaciones', null, T.ximena, form);
   ok(r.s === 200 && r.b.pdf.length === 1 && r.b.excel.length === 1 && r.b.propietario === 'Ximena', 'cotización con PDF+Excel, hereda roles de la OP', r.b);
@@ -136,7 +138,7 @@ async function sim1() {
   let g = await verificarOP(o, 'con anticipo cobrado'); ok(g.cobrado === 150000, 'cobrado parcial = 150,000');
   const pr = await call('PATCH', `/api/pagos/${fin.b.id}`, { status: 'Pagado', fechaReal: MES + '-25' }, T.oscar); if (pr.s === 200) OPS[o.id].cobrado += 150000;
   await call('PATCH', `/api/ops/${o.id}`, { status: 'Ejecutado' }, T.oscar);
-  g = await verificarOP(o, 'OP cerrada'); ok(g.status === 'Ejecutado' && g.utilidad === 130000, 'OP Ejecutada, utilidad final 130,000');
+  g = await verificarOP(o, 'OP cerrada'); ok(g.status === 'Ejecutado' && g.utilidadBruta === 130000 && g.comisionMonto === 19500 && g.utilidad === 110500, 'OP Ejecutada: utilidad 130,000 − comisión 19,500 = 110,500');
   const ds = (await call('GET', '/api/deudas')).b.filter(d => d.opId === o.id);
   ok(ds.length === 3, '3 deudas para la OP, sin duplicados', ds.length);
   ok(igual(ds.reduce((s, d) => s + d.debemosConIva, 0), 23200), 'total por pagar a proveedores = 23,200 (solo mobiliario)', ds.map(d => d.debemosConIva));
@@ -233,7 +235,7 @@ async function sim4() {
   await cobro(T.oscar, Bo, 'SIM-Cobro B parcial', 50000, 'Pagado');
   await call('PATCH', `/api/ops/${A.id}`, { status: 'Ejecutado' }, T.oscar);
   const gA = await verificarOP(A, 'Obra A'), gB = await verificarOP(Bo, 'Obra B'), gC = await verificarOP(C, 'Obra C');
-  ok(gA.utilidad === 80000 && gB.utilidad === 100000 && gC.utilidad === 50000, 'utilidades aisladas: 80,000 / 100,000 / 50,000', [gA.utilidad, gB.utilidad, gC.utilidad]);
+  ok(gA.utilidad === 72000 && gB.utilidad === 90000 && gC.utilidad === 45000, 'utilidades aisladas (después de comisión 10%): 72,000 / 90,000 / 45,000', [gA.utilidad, gB.utilidad, gC.utilidad]);
   ok(gA.cobrado === 100000 && gB.cobrado === 50000 && gC.cobrado === 0, 'cobros aislados por OP (sin fugas entre OPs)', [gA.cobrado, gB.cobrado, gC.cobrado]);
   const todas = (await call('GET', '/api/ops')).b.filter(x => x.clienteId === cli.id);
   ok(todas.length === 3 && igual(todas.reduce((s, x) => s + x.cotizado, 0), 350000), 'listado: 3 OPs del cliente que suman 350,000', todas.length);
@@ -282,7 +284,9 @@ async function cruzada(t0) {
   const sum = (arr, f) => arr.reduce((s, x) => s + f(x), 0);
   ok(igual(sum(ops, o => o.cotizado), sum(esp, e => e.cot)), 'Σ cotizado (OPs) coincide con lo capturado', [sum(ops, o => o.cotizado), sum(esp, e => e.cot)]);
   ok(igual(sum(ops, o => o.cobrado), Math.round(sum(esp, e => e.cobrado))), 'Σ cobrado (OPs) = Σ de cobros Pagado registrados', [sum(ops, o => o.cobrado), sum(esp, e => e.cobrado)]);
-  ok(Math.abs(sum(ops, o => o.utilidad) - (sum(esp, e => e.cot) - sum(esp, e => e.costoNeto))) < ops.length, 'Σ utilidad ≈ Σ cotizado − Σ costos netos (redondeo por OP)', [sum(ops, o => o.utilidad), sum(esp, e => e.cot) - sum(esp, e => e.costoNeto)]);
+  const sumNetas = sum(esp, e => utilEsperada(e).neta);
+  ok(Math.abs(sum(ops, o => o.utilidad) - sumNetas) < ops.length, 'Σ utilidad = Σ (cotizado − costos − comisión) por OP', [sum(ops, o => o.utilidad), sumNetas]);
+  ok(ops.every(o => Math.abs((o.utilidadBruta - o.comisionMonto) - o.utilidad) <= 0.5), 'en cada OP: utilidad = bruta − comisión');
   const dSim = deudas.filter(d => OPS[d.opId]);
   const pSim = pagos.filter(p => OPS[p.opId]);
   ok(igual(sum(dSim, d => d.monto), sum(esp, e => e.costoNeto)), 'Σ monto neto de deudas = costos por OP', [sum(dSim, d => d.monto), sum(esp, e => e.costoNeto)]);

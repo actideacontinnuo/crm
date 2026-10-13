@@ -50,7 +50,8 @@ describe('SIMULACIÓN 1 — Cliente → OP → un proveedor, pago completo, cobr
     const cli = await post('/api/clientes', { nombre: 'PRUEBA QA 1 SA', propietario: 'Natalia Gama' });
     const op  = await post('/api/ops', { desc: 'Evento simulado 1', clienteId: cli.id, fechaEvento: '2026-09-15', cotizado: netoSinIva(116000) });
     expect(op.cotizado).toBe(100000);
-    expect(op.utilidad).toBe(100000); // sin costos aún
+    expect(op.utilidadBruta).toBe(100000); // sin costos aún
+    expect(op.utilidad).toBe(85000);       // DESPUÉS de comisión: 100,000 − 15% (propietario ejecutiva)
 
     const prov  = await post('/api/proveedores', { nombre: 'PRUEBA QA Proveedor Audio' });
     const deuda = await post('/api/deudas', { provId: prov.id, opId: op.id, concepto: 'Audio y video', montoConIva: 46400 });
@@ -58,14 +59,15 @@ describe('SIMULACIÓN 1 — Cliente → OP → un proveedor, pago completo, cobr
     expect(deuda.debemosConIva).toBe(46400);   // aún no se paga nada
 
     let opGet = await get(`/api/ops/${op.id}`);
-    expect(opGet.utilidad).toBe(60000); // 100,000 − 40,000
+    expect(opGet.utilidadBruta).toBe(60000); // 100,000 − 40,000
+    expect(opGet.utilidad).toBe(51000);      // − comisión 15% (9,000)
 
     const abono = await post(`/api/deudas/${deuda.id}/abonar`, { montoConIva: 46400 });
     expect(abono.status).toBe('pagado');
     expect(abono.debemosConIva).toBe(0);
 
     opGet = await get(`/api/ops/${op.id}`);
-    expect(opGet.utilidad).toBe(60000); // pagar al proveedor NO mueve la utilidad
+    expect(opGet.utilidad).toBe(51000); // pagar al proveedor NO mueve la utilidad
 
     await post('/api/pagos', {
       tipo: 'Cobro a cliente', concepto: 'Liquidación evento', opId: op.id, monto: 116000,
@@ -76,7 +78,7 @@ describe('SIMULACIÓN 1 — Cliente → OP → un proveedor, pago completo, cobr
 
     const cerrada = await patch(`/api/ops/${op.id}`, { status: 'Ejecutado' });
     expect(cerrada.status).toBe('Ejecutado');
-    expect(cerrada.utilidad).toBe(60000);
+    expect(cerrada.utilidad).toBe(51000);
 
     const deudasOP = (await get('/api/deudas')).filter(d => d.opId === op.id);
     expect(deudasOP).toHaveLength(1); // sin duplicados
@@ -105,7 +107,8 @@ describe('SIMULACIÓN 2 — pagos PARCIALES a proveedor (re-prueba directa del b
     expect(deudasOP[0].montoConIva).toBe(23200); // la cotización nunca se movió
 
     let opGet = await get(`/api/ops/${op.id}`);
-    expect(opGet.utilidad).toBe(30000); // 50,000 − 20,000, sin importar cuántos abonos hubo
+    expect(opGet.utilidadBruta).toBe(30000); // 50,000 − 20,000, sin importar cuántos abonos hubo
+    expect(opGet.utilidad).toBe(25500);      // después de la comisión de 15% (4,500)
 
     // Cobro parcial: uno Pagado, otro Pendiente.
     await post('/api/pagos', { tipo: 'Cobro a cliente', concepto: 'Anticipo 50%', opId: op.id, monto: 30000, fechaAcordada: '2026-09-15', fechaReal: '2026-09-15', status: 'Pagado', forma: 'SPEI', ref: '', comprobante: false });
@@ -113,7 +116,7 @@ describe('SIMULACIÓN 2 — pagos PARCIALES a proveedor (re-prueba directa del b
 
     opGet = await get(`/api/ops/${op.id}`);
     expect(opGet.cobrado).toBe(30000); // solo el Pagado cuenta, NO 58,000
-    expect(opGet.utilidad).toBe(30000); // el cobro parcial tampoco mueve la utilidad
+    expect(opGet.utilidad).toBe(25500); // el cobro parcial tampoco mueve la utilidad
 
     await patch(`/api/ops/${op.id}`, { status: 'Ejecutado' });
   });
@@ -141,14 +144,16 @@ describe('SIMULACIÓN 3 — múltiples proveedores + Extra + comisión 15% + cie
     expect(dB.status).toBe('pendiente');
 
     let opGet = await get(`/api/ops/${op.id}`);
-    expect(opGet.utilidad).toBe(130000); // 200,000 − (50,000+20,000)
+    expect(opGet.utilidadBruta).toBe(130000); // 200,000 − (50,000+20,000)
+    expect(opGet.comisionMonto).toBe(19500);  // 15% de la utilidad
+    expect(opGet.utilidad).toBe(110500);      // utilidad DESPUÉS de comisión
 
     await post('/api/pagos', { tipo: 'Cobro a cliente', concepto: 'Liquidación evento', opId: op.id, monto: 232000, fechaAcordada: '2026-09-15', fechaReal: '2026-09-15', status: 'Pagado', forma: 'SPEI', ref: '', comprobante: false, extra: false });
     await post('/api/pagos', { tipo: 'Cobro a cliente', concepto: 'Extra: renta de equipo adicional', opId: op.id, monto: 11600, fechaAcordada: '2026-09-15', fechaReal: '2026-09-15', status: 'Pagado', forma: 'SPEI', ref: '', comprobante: false, extra: true });
 
     opGet = await get(`/api/ops/${op.id}`);
     expect(opGet.cobrado).toBe(243600);  // 232,000 + 11,600 (incluye el extra)
-    expect(opGet.utilidad).toBe(130000); // el extra NO mueve la utilidad
+    expect(opGet.utilidad).toBe(110500); // el extra NO mueve la utilidad
 
     const pagosOP = (await get('/api/pagos')).filter(p => p.opId === op.id && p.status === 'Pagado' && p.tipo === 'Cobro a cliente');
     const pagoCliente = pagosOP.filter(p => !p.extra).reduce((a, p) => a + p.monto, 0);
@@ -156,13 +161,12 @@ describe('SIMULACIÓN 3 — múltiples proveedores + Extra + comisión 15% + cie
     expect(pagoCliente).toBe(232000);
     expect(extras).toBe(11600);
 
-    const comisionMonto = opGet.utilidad * (opGet.comision / 100);
-    expect(comisionMonto).toBe(19500);
-    expect(opGet.utilidad - comisionMonto).toBe(110500); // utilidad después de comisión
+    expect(opGet.comisionMonto).toBe(19500);
+    expect(opGet.utilidadBruta - opGet.comisionMonto).toBe(opGet.utilidad); // utilidad después de comisión = bruta − comisión
 
     const cerrada = await patch(`/api/ops/${op.id}`, { status: 'Ejecutado' });
     expect(cerrada.status).toBe('Ejecutado');
-    expect(cerrada.utilidad).toBe(130000);
+    expect(cerrada.utilidad).toBe(110500);
 
     const deudasFinal = (await get('/api/deudas')).filter(d => d.opId === op.id);
     expect(deudasFinal).toHaveLength(2); // A y B, sin duplicados

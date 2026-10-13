@@ -337,6 +337,8 @@ async function openEDR(id) {
     </div>`;
 
   // ── Resultado del evento (sin IVA) ──
+  // Todas las cifras vienen del servidor (withUtilidadReal en api/ops.js):
+  //   utilidadBruta = antes de comisión · comisionMonto · utilidad = DESPUÉS de comisión.
   const margen = o.cotizado > 0 ? Math.round((o.utilidad || 0) / o.cotizado * 100 * 100) / 100 : 0;
   document.getElementById('edr-evento-label').textContent = esc(o.numero) + ' · ' + esc(o.desc || '');
   // % real de esta OP (heredado del cliente — Regla 2 = 15%, Externo = manual).
@@ -344,17 +346,16 @@ async function openEDR(id) {
   // directo de la Utilidad. Para Eduardo/Alfredo (comision=0) su 7.5% no se
   // paga, se queda como utilidad, así que no aparece ninguna línea.
   const comisionPct = Number(o.comision) || 0;
-  const comisionMonto = comisionPct > 0 ? (o.utilidad || 0) * (comisionPct / 100) : 0;
-  const utilDespues = (o.utilidad || 0) - comisionMonto;
+  const hayComision = comisionPct > 0 && (o.comisionMonto || 0) > 0;
 
   document.getElementById('edr-resultados').innerHTML = `
     <div class="info-grid" style="grid-template-columns:1fr 1fr">
       <div class="info-cell"><div class="info-cell-label">PRECIO DE VENTA</div><div class="info-cell-val mono">${fmx(o.cotizado)}</div></div>
       <div class="info-cell"><div class="info-cell-label">COSTO PRODUCCIÓN</div><div class="info-cell-val mono">${fmx(totCotizNeto)}</div></div>
-      <div class="info-cell" style="background:var(--green-dim);border:1px solid var(--green-bdr)"><div class="info-cell-label" style="color:var(--green)">UTILIDAD</div><div class="info-cell-val mono" style="color:var(--green)">${fmx(o.utilidad)}</div></div>
-      <div class="info-cell"><div class="info-cell-label">% UTILIDAD</div><div class="info-cell-val mono">${margen}%</div></div>
-      ${comisionPct > 0 ? `<div class="info-cell"><div class="info-cell-label">COMISIÓN ${comisionPct}%</div><div class="info-cell-val mono">${fmx(comisionMonto)}</div></div>` : ''}
-      <div class="info-cell" style="background:var(--green-dim);border:1px solid var(--green-bdr)"><div class="info-cell-label" style="color:var(--green)">UTILIDAD DESPUÉS DE COMISIÓN</div><div class="info-cell-val mono" style="color:var(--green)">${fmx(utilDespues)}</div></div>
+      ${hayComision ? `<div class="info-cell"><div class="info-cell-label">UTILIDAD ANTES DE COMISIÓN</div><div class="info-cell-val mono">${fmx(o.utilidadBruta)}</div></div>
+      <div class="info-cell"><div class="info-cell-label">COMISIÓN EJECUTIVO ${comisionPct}%</div><div class="info-cell-val mono">− ${fmx(o.comisionMonto)}</div></div>` : ''}
+      <div class="info-cell" style="background:var(--green-dim);border:1px solid var(--green-bdr)"><div class="info-cell-label" style="color:var(--green)">${hayComision ? 'UTILIDAD DESPUÉS DE COMISIÓN' : 'UTILIDAD'}</div><div class="info-cell-val mono" style="color:var(--green)">${fmx(o.utilidad)}</div></div>
+      <div class="info-cell"><div class="info-cell-label">% UTILIDAD NETA</div><div class="info-cell-val mono">${margen}%</div></div>
     </div>`;
 
   openM('edr');
@@ -490,9 +491,11 @@ async function exportEDR() {
   const extras      = opCobrosPagados.filter(p => p.extra).reduce((a, p) => a + (p.monto || 0), 0);
   const pagadoTotal = pagoCliente + extras;
   const costos      = opDeudas.reduce((a, d) => a + (d.monto || 0), 0); // sin IVA
-  const utilidad    = o.utilidad || 0; // única fuente de verdad: la calcula el servidor (withUtilidadReal en api/ops.js)
+  const utilidad    = o.utilidad || 0; // DESPUÉS de comisión — única fuente de verdad: la calcula el servidor (withUtilidadReal en api/ops.js)
+  const utilidadBruta = o.utilidadBruta ?? utilidad;
   const comisionPct = Number(o.comision) || 0;
-  const comisionMonto = comisionPct > 0 ? utilidad * (comisionPct / 100) : 0;
+  const comisionMonto = o.comisionMonto || 0;
+  const hayComision = comisionPct > 0 && comisionMonto > 0;
 
   const filas = opDeudas.map(d => `
     <tr>
@@ -525,9 +528,9 @@ async function exportEDR() {
       <tr><td>Extras (fuera de cotización)</td><td style="text-align:right" class="green">$${Math.round(extras).toLocaleString('es-MX')}</td></tr>
       <tr><td>Pagado (total cobrado)</td><td style="text-align:right" class="green">$${Math.round(pagadoTotal).toLocaleString('es-MX')}</td></tr>
       <tr><td>Costo de producción (sin IVA)</td><td style="text-align:right" class="red">$${Math.round(costos).toLocaleString('es-MX')}</td></tr>
-      <tr><td class="total">Utilidad</td><td style="text-align:right" class="total ${utilidad>=0?'green':'red'}">$${Math.round(utilidad).toLocaleString('es-MX')}</td></tr>
-      ${comisionPct > 0 ? `<tr><td>Comisión ejecutivo (${comisionPct}%)</td><td style="text-align:right">$${Math.round(comisionMonto).toLocaleString('es-MX')}</td></tr>
-      <tr><td class="total">Utilidad después de comisión</td><td style="text-align:right" class="total green">$${Math.round(utilidad - comisionMonto).toLocaleString('es-MX')}</td></tr>` : ''}
+      ${hayComision ? `<tr><td>Utilidad antes de comisión</td><td style="text-align:right">$${Math.round(utilidadBruta).toLocaleString('es-MX')}</td></tr>
+      <tr><td>Comisión ejecutivo (${comisionPct}%)</td><td style="text-align:right" class="red">− $${Math.round(comisionMonto).toLocaleString('es-MX')}</td></tr>` : ''}
+      <tr><td class="total">${hayComision ? 'Utilidad después de comisión' : 'Utilidad'}</td><td style="text-align:right" class="total ${utilidad>=0?'green':'red'}">$${Math.round(utilidad).toLocaleString('es-MX')}</td></tr>
     </table>
     ${opDeudas.length ? `<table style="margin-top:24px">
       <tr><th>PROVEEDOR</th><th>CONCEPTO</th><th style="text-align:right">COTIZACIÓN</th><th style="text-align:right">PAGADO</th><th style="text-align:right">DEBEMOS</th></tr>

@@ -56,7 +56,7 @@ async function renderReportes() {
     <div class="kpi"><div class="kpi-label">OPs EN PERIODO</div><div class="kpi-value kv-red">${opsP.length}</div><div class="kpi-delta">${periodo === 'mes' ? 'Este mes' : periodo === 'trimestre' ? 'Este trimestre' : 'Este año'}</div></div>
     <div class="kpi"><div class="kpi-label">COTIZADO</div><div class="kpi-value">${fmx(cotizado)}</div><div class="kpi-delta">MXN sin IVA</div></div>
     <div class="kpi"><div class="kpi-label">COBRADO</div><div class="kpi-value kv-green">${fmx(totalCob)}</div><div class="kpi-delta up">Efectivo confirmado</div></div>
-    <div class="kpi"><div class="kpi-label">UTILIDAD BRUTA</div><div class="kpi-value kv-green">${fmx(utilidad)}</div><div class="kpi-delta up">Margen: ${margen}%</div></div>`;
+    <div class="kpi"><div class="kpi-label">UTILIDAD NETA</div><div class="kpi-value kv-green">${fmx(utilidad)}</div><div class="kpi-delta up">Después de comisión · margen ${margen}%</div></div>`;
 
   // OPs table
   const tbody = document.getElementById('rp-ops-tbody');
@@ -94,7 +94,7 @@ async function renderReportes() {
         </div>
         <div style="text-align:right">
           <div style="font-family:'JetBrains Mono',monospace;font-size:12px;font-weight:700">${fmx(real)}</div>
-          <div style="font-family:'JetBrains Mono',monospace;font-size:9px;color:var(--green)">Util: ${fmx(util)}</div>
+          <div style="font-family:'JetBrains Mono',monospace;font-size:9px;color:var(--green)">Util. neta: ${fmx(util)}</div>
         </div>
       </div>`;
     }).join('');
@@ -111,8 +111,8 @@ async function renderReportes() {
       const g = grupos[quien] || (grupos[quien] = { quien, ops: 0, base: 0, comision: 0, pendienteCobro: false });
       const pct = Number(o.comision) || 0;
       g.ops++;
-      g.base += o.utilidad || 0;
-      g.comision += pct > 0 ? (o.utilidad || 0) * pct / 100 : 0;
+      g.base += o.utilidadBruta ?? o.utilidad ?? 0;
+      g.comision += o.comisionMonto || 0;
       if ((o.cobrado || 0) < (o.cotizado || 0)) g.pendienteCobro = true;
     });
     const filas = Object.values(grupos).sort((a, b) => b.comision - a.comision);

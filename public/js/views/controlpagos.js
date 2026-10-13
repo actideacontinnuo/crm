@@ -55,13 +55,15 @@ async function renderControlPagos() {
     const costoEfectivo = lista.reduce((a, d) => a + efectivoDeuda(d), 0);
     const pagado  = lista.reduce((a, d) => a + _pagadoDeuda(d), 0);
     const debemos = lista.reduce((a, d) => a + _debemosDeuda(d), 0);
-    const utilidad = precioVenta - costoNeto;
-    const pctUtil  = precioVenta ? (utilidad / precioVenta * 100) : 0;
-    // % real de la OP (heredado del cliente — Regla 2 = 15%, Externo = manual).
+    // Las cifras de utilidad vienen del servidor (withUtilidadReal en api/ops.js), una sola fuente de
+    // verdad: utilidadBruta = antes de comisión · comisionMonto · utilidad = DESPUÉS de comisión.
     // Eduardo/Alfredo tienen comision=0: su 7.5% no se paga, se queda como utilidad.
-    const comisionPct  = Number(o.comision) || 0;
-    const comisionEjec = comisionPct > 0 ? (utilidad * comisionPct / 100) : 0;
-    const utilDespues  = utilidad - comisionEjec;
+    const utilidadBruta = o.utilidadBruta ?? (precioVenta - costoNeto);
+    const comisionPct   = Number(o.comision) || 0;
+    const comisionEjec  = o.comisionMonto ?? 0;
+    const utilDespues   = o.utilidad ?? (utilidadBruta - comisionEjec);
+    const hayComision   = comisionPct > 0 && comisionEjec > 0;
+    const pctUtil       = precioVenta ? (utilDespues / precioVenta * 100) : 0;
 
     const filas = lista.map(d => {
       const prov = provMap[d.provId] || {};
@@ -91,10 +93,10 @@ async function renderControlPagos() {
         ${o.numero ? `<div style="display:flex;flex-wrap:wrap;gap:18px;margin-top:12px;padding:10px 12px;background:var(--cream);border-radius:8px;font-family:'JetBrains Mono',monospace;font-size:11px">
           <span>Precio de venta <span style="color:var(--gray400)">(sin IVA)</span>: <strong>${fmx(precioVenta)}</strong></span>
           <span>Costo de producción <span style="color:var(--gray400)">(sin IVA)</span>: <strong>${fmx(costoNeto)}</strong></span>
-          <span>Utilidad: <strong style="color:${utilidad >= 0 ? 'var(--green)' : 'var(--red)'}">${fmx(utilidad)}</strong></span>
-          <span>% Utilidad: <strong>${pctUtil.toFixed(2)}%</strong></span>
-          ${comisionPct > 0 ? `<span>Comisión ${comisionPct}%: <strong>${fmx(comisionEjec)}</strong></span>` : ''}
-          <span>Utilidad después de %: <strong style="color:var(--green)">${fmx(utilDespues)}</strong></span>
+          ${hayComision ? `<span>Utilidad antes de comisión: <strong>${fmx(utilidadBruta)}</strong></span>
+          <span>Comisión ${comisionPct}%: <strong>− ${fmx(comisionEjec)}</strong></span>` : ''}
+          <span>${hayComision ? 'Utilidad después de comisión' : 'Utilidad'}: <strong style="color:${utilDespues >= 0 ? 'var(--green)' : 'var(--red)'}">${fmx(utilDespues)}</strong></span>
+          <span>% Utilidad neta: <strong>${pctUtil.toFixed(2)}%</strong></span>
         </div>` : ''}
       </div>
     </div>`;

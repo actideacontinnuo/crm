@@ -70,8 +70,8 @@ function _enRango(fecha, rango) { return !!fecha && fecha >= rango[0] && fecha <
 // Exportar OPs del dashboard a CSV (equivalente real del botón Exportar de la referencia)
 function exportarDashboardCSV() {
   db.ops.list().then(ops => {
-    const filas = [['Número OP', 'Descripción', 'Estatus', 'Ejecutivo', 'Fecha Evento', 'Cotizado', 'Cobrado', 'Utilidad']]
-      .concat(ops.map(o => [o.numero, o.desc, o.status, o.ejec, o.fechaEvento || '', o.cotizado, o.cobrado, o.utilidad]));
+    const filas = [['Número OP', 'Descripción', 'Estatus', 'Ejecutivo', 'Fecha Evento', 'Cotizado', 'Cobrado', 'Utilidad antes de comisión', 'Comisión', 'Utilidad después de comisión']]
+      .concat(ops.map(o => [o.numero, o.desc, o.status, o.ejec, o.fechaEvento || '', o.cotizado, o.cobrado, o.utilidadBruta ?? o.utilidad, o.comisionMonto ?? 0, o.utilidad]));
     const csv = filas.map(f => f.map(v => `"${String(v ?? '').replace(/"/g, '""')}"`).join(',')).join('\n');
     const a = document.createElement('a');
     a.href = URL.createObjectURL(new Blob(['﻿' + csv], { type: 'text/csv' }));
@@ -245,7 +245,7 @@ async function renderDashboard() {
     </div>
     <div class="kpis" style="margin-bottom:22px">
       <div class="kpi" style="--accent:var(--red);--accent-dim:var(--red-dim)"><div class="kpi-top"><div class="kpi-label">COBRANZA PENDIENTE</div><div class="kpi-ico" style="background:var(--red-dim);color:var(--red)">${icoHTML('wallet')}</div></div><div class="kpi-value kv-red">${pagosVisibles ? fmxK(totalPend) : '—'}</div><div class="kpi-delta ${vencidos ? 'down' : ''}">${!pagosVisibles ? 'solo Dirección' : vencidos ? icoHTML('alert') + ' ' + vencidos + ' vencidos' : opsConSaldo.length + ' OPs con saldo pendiente'}</div>${METAS.cobranza ? kpiBar(cobradoMes, METAS.cobranza, cobradoMes >= METAS.cobranza ? 'green' : 'amber') : ''}</div>
-      <div class="kpi" style="--accent:var(--green);--accent-dim:var(--green-dim)"><div class="kpi-top"><div class="kpi-label">UTILIDAD GENERADA</div><div class="kpi-ico" style="background:var(--green-dim);color:var(--green)">${icoHTML('trend')}</div></div><div class="kpi-value kv-green">${fmxK(utilidad)}</div><div class="kpi-delta up">margen prom. ${margen}%</div>${METAS.utilidad ? kpiBar(utilidad, METAS.utilidad, 'green') : ''}</div>
+      <div class="kpi" style="--accent:var(--green);--accent-dim:var(--green-dim)"><div class="kpi-top"><div class="kpi-label">UTILIDAD NETA</div><div class="kpi-ico" style="background:var(--green-dim);color:var(--green)">${icoHTML('trend')}</div></div><div class="kpi-value kv-green">${fmxK(utilidad)}</div><div class="kpi-delta up">después de comisión · margen ${margen}%</div>${METAS.utilidad ? kpiBar(utilidad, METAS.utilidad, 'green') : ''}</div>
       <div class="kpi"><div class="kpi-top"><div class="kpi-label">CLIENTES ACTIVOS</div><div class="kpi-ico" style="background:var(--gray50);color:var(--gray600)">${icoHTML('building')}</div></div><div class="kpi-value">${cliActivos}</div><div class="kpi-delta">${clientes.length} en directorio</div>${METAS.clientes ? `<div class="kpi-bar"><div class="kpi-bar-top"><span class="kpi-bar-meta">META ${METAS.clientes}</span><span class="kpi-bar-meta" style="color:${cliActivos >= METAS.clientes ? 'var(--green)' : 'var(--amber)'};font-weight:700">${Math.min(Math.round(cliActivos / METAS.clientes * 100), 100)}%</span></div><div class="prog"><div class="prog-fill ${cliActivos >= METAS.clientes ? 'green' : 'amber'}" style="width:${Math.min(Math.round(cliActivos / METAS.clientes * 100), 100)}%"></div></div></div>` : ''}</div>
     </div>
     <div class="dash-grid">
