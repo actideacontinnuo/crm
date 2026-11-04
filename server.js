@@ -129,6 +129,7 @@ app.use('/api/proveedores',  altaProveedores, deleteAdminOnly);
 // Auditoría y respaldos: solo admin
 app.use('/api/auditoria',    adminOnly);
 app.use('/api/backup',       adminOnly);
+app.use('/api/marketing',    adminOnly);
 
 // ── Rutas API ────────────────────────────
 app.use('/api/prospectos',   require('./api/prospectos'));
@@ -145,6 +146,7 @@ app.use('/api/vision',       require('./api/vision'));
 app.use('/api/objetivos',    require('./api/objetivos'));
 app.use('/api/auditoria',    require('./api/auditoria'));
 app.use('/api/backup',       require('./api/backup'));
+app.use('/api/marketing',    require('./api/marketing'));
 
 // ── SPA fallback ─────────────────────────
 app.get('*', (req, res) => res.sendFile(path.join(__dirname, 'public', 'index.html')));

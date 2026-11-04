@@ -413,3 +413,37 @@ create table if not exists archivados (
 create index if not exists idx_archivados_grupo on archivados(grupo);
 create index if not exists idx_archivados_pendientes on archivados(fecha desc) where es_raiz and restaurado_en is null;
 alter table archivados enable row level security;
+
+-- ── Marketing: piezas de Instagram (solo Natalia) ─────────────
+create table if not exists mkt_piezas (
+  id              uuid primary key default gen_random_uuid(),
+  grupo           text,                       -- piezas de un mismo carrusel comparten grupo
+  orden           int not null default 1,
+  tipo            text not null default 'imagen',       -- imagen | video
+  formato         text not null default 'post',         -- post | historia | cuadrado
+  plantilla       text,
+  texto           text,                                 -- texto que lleva el arte
+  origen          text not null default 'subida',       -- subida | higgsfield
+  tema            text,
+  archivo_final   text,                                 -- ruta en el bucket 'marketing'
+  archivo_original text,
+  copy            text,
+  hashtags        text,
+  estado          text not null default 'generando',    -- generando | listo | aprobada | publicada | error
+  hf_request_id   text,
+  hf_tipo         text,                                 -- imagen | video
+  hf_prompt       text,
+  hf_duracion     int,
+  error           text,
+  creado_por      text,
+  created_at      timestamptz not null default now(),
+  updated_at      timestamptz not null default now(),
+  deleted_at      timestamptz
+);
+create index if not exists idx_mkt_piezas_grupo on mkt_piezas(grupo);
+alter table mkt_piezas enable row level security;
+do $$ begin
+  if not exists (select 1 from pg_trigger where tgname = 'trg_updated_at' and tgrelid = 'mkt_piezas'::regclass) then
+    create trigger trg_updated_at before update on mkt_piezas for each row execute function set_updated_at();
+  end if;
+end $$;

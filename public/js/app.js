@@ -468,6 +468,7 @@ function nav(view) {
     comercial: renderComercial,
     reportes: renderReportes,
     casos: renderCasos,
+    marketing: renderMarketing,
   };
   if (renders[view]) renders[view]();
   updateBadges();

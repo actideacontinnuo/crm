@@ -72,7 +72,7 @@ async function run(cli, sql, params) {
 // Nombres de tabla — lista blanca (nunca se interpola un nombre de tabla que
 // no venga de aquí, para que no haya forma de inyectar SQL por esta vía).
 const TABLES = new Set(['usuarios', 'clientes', 'prospectos', 'ops', 'cotizaciones',
-  'proveedores', 'deudas', 'pagos', 'casos', 'tickets', 'objetivos', 'auditoria', 'seguridad', 'archivados']);
+  'proveedores', 'deudas', 'pagos', 'casos', 'tickets', 'objetivos', 'auditoria', 'seguridad', 'archivados', 'mkt_piezas']);
 function _tabla(t) {
   if (!TABLES.has(t)) throw new Error(`Tabla desconocida: ${t}`);
   return t;
