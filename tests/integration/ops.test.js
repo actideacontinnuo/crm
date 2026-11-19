@@ -361,7 +361,7 @@ describe('Comisión — heredada del cliente al crear la OP (Regla 2 = 15%, Regl
   });
 });
 
-describe('Número de OP = código del cliente + consecutivo — generado por el servidor', () => {
+describe('Nombre de OP = 3 primeros del RFC + 3 primeros del ejecutivo — generado por el servidor', () => {
   async function crearCliente(rfc) {
     const res = await request(app).post('/api/clientes')
       .set('Authorization', `Bearer ${adminToken()}`)
@@ -373,16 +373,16 @@ describe('Número de OP = código del cliente + consecutivo — generado por el 
     return res.body; // { id, codigo, ... }
   }
 
-  test('primera OP del cliente → {codigo}-01', async () => {
+  test('primera OP del cliente → RFC[0..3] + ejecutivo[0..3] (KTE + NAT)', async () => {
     const cliente = await crearCliente('KTE130814368');
     const res = await request(app).post('/api/ops')
       .set('Authorization', `Bearer ${adminToken()}`)
       .send({ ...OP_VALIDA, clienteId: cliente.id, numero: 'LO-QUE-SEA' }); // se ignora
-    expect(res.body.numero).toBe(`${cliente.codigo}-01`);
+    expect(res.body.numero).toBe('KTENAT');
     expect(res.body.numero).not.toBe('LO-QUE-SEA');
   });
 
-  test('segunda y tercera OP del mismo cliente → -02, -03 (consecutivo real)', async () => {
+  test('segunda y tercera OP del mismo cliente → KTENAT-02, KTENAT-03 (el nombre debe ser único)', async () => {
     const cliente = await crearCliente('KTE130814368');
     await request(app).post('/api/ops').set('Authorization', `Bearer ${adminToken()}`)
       .send({ ...OP_VALIDA, clienteId: cliente.id, desc: 'Casa del Terror' });
@@ -390,17 +390,17 @@ describe('Número de OP = código del cliente + consecutivo — generado por el 
       .send({ ...OP_VALIDA, clienteId: cliente.id, desc: 'Reinauguración' });
     const tercera = await request(app).post('/api/ops').set('Authorization', `Bearer ${adminToken()}`)
       .send({ ...OP_VALIDA, clienteId: cliente.id, desc: 'Netagg Fest' });
-    expect(tercera.body.numero).toBe(`${cliente.codigo}-03`);
+    expect(tercera.body.numero).toBe('KTENAT-03');
   });
 
-  test('clientes distintos llevan su propio consecutivo independiente', async () => {
+  test('clientes con RFC distinto llevan su propio nombre', async () => {
     const clienteA = await crearCliente('AAA100000000');
     const clienteB = await crearCliente('BBB200000000');
     await request(app).post('/api/ops').set('Authorization', `Bearer ${adminToken()}`)
       .send({ ...OP_VALIDA, clienteId: clienteA.id });
     const primeraB = await request(app).post('/api/ops').set('Authorization', `Bearer ${adminToken()}`)
       .send({ ...OP_VALIDA, clienteId: clienteB.id });
-    expect(primeraB.body.numero).toBe(`${clienteB.codigo}-01`); // no arrastra el conteo de A
+    expect(primeraB.body.numero).toBe('BBBNAT'); // no arrastra el de A (AAANAT)
   });
 
   test('OP interna (sin cliente) no se ve afectada — conserva el número enviado', async () => {

@@ -354,10 +354,13 @@ function genCodigo(cliente) {
 // descarta cualquier 'numero' recibido — este preview nunca se envía como
 // dato definitivo. Se asigna UNA vez y ya no cambia (no lleva ejecutivo ni
 // versión — eso se ve aparte en pantalla).
+// Vista previa del nombre de OP: 3 primeros caracteres del RFC + 3 del ejecutivo de cuenta
+// (mismo cálculo que el servidor, api/_opnombre.js; el servidor es quien lo asigna de verdad).
 function buildOPNum(cliente, allOps) {
-  const cod = cliente?.codigo || (cliente?.rfc || 'XXX').replace(/[^A-Za-z0-9]/g, '').substring(0, 3).toUpperCase() || 'XXX';
-  const count = (allOps || []).filter(o => o.clienteId === cliente?.id).length + 1;
-  return `${cod}-${String(count).padStart(2, '0')}`;
+  const limpia = (s, letras) => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(letras ? /[^A-Za-z]/g : /[^A-Za-z0-9]/g, '').toUpperCase();
+  const base = (limpia(cliente?.rfc, false).slice(0, 3) || 'XXX') + (limpia(cliente?.ejecCuenta, true).slice(0, 3) || 'EJE');
+  const usados = new Set((allOps || []).map(o => o.numero));
+  for (let n = 1; ; n++) { const c = n === 1 ? base : `${base}-${String(n).padStart(2, '0')}`; if (!usados.has(c)) return c; }
 }
 
 // ══════════════════════════════════════

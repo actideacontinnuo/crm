@@ -4,6 +4,7 @@ const { queryDB, getRow, createRow, updateRow } = require('./db');
 const { assertRolAccess, esOficinaTotal, perteneceAlRegistro } = require('./_guard');
 const { NATALIA } = require('./_roles');
 const { logAudit, clientIp } = require('./_audit');
+const { baseNombreOP, nombreOPDisponible } = require('./_opnombre');
 
 function toObj(row) {
   return {
@@ -58,11 +59,13 @@ function toRow(data) {
 // del servidor: nunca se confía en lo que mande el cliente HTTP para ninguno
 // de estos campos (mismo criterio que api/clientes.js _generarCodigoCliente).
 async function _datosClienteParaOP(clienteId) {
-  const vacio = { codigo: '', propietario: '', ejecCuenta: '', ejecAsignado: '', comision: null };
+  const vacio = { existe: false, rfc: '', codigo: '', propietario: '', ejecCuenta: '', ejecAsignado: '', comision: null };
   if (!clienteId || clienteId === '__interno__') return vacio;
   try {
     const cliente = await getRow('clientes', clienteId);
     return {
+      existe:       true,
+      rfc:          cliente.rfc || '',
       codigo:       cliente.codigo || '',
       propietario:  cliente.propietario || '',
       ejecCuenta:   cliente.ejecCuenta || '',
@@ -74,15 +77,15 @@ async function _datosClienteParaOP(clienteId) {
   }
 }
 
-// Número de OP — FIJO al crear, jamás editable por reasignación de ejecutivo.
-// Formato confirmado: {código del cliente}-{consecutivo por cliente, 01/02/03...}
-// Si la OP es interna (sin cliente) o el cliente no tiene código aún, se
-// conserva el comportamiento previo — no hay de dónde derivar un consecutivo.
-async function _generarNumeroOP(clienteId, codigoCliente, saltos = 0) {
-  if (!clienteId || clienteId === '__interno__' || !codigoCliente) return null;
-  const opsDelCliente = await queryDB('ops', { clienteId });
-  const consecutivo = String(opsDelCliente.length + 1 + saltos).padStart(2, '0');
-  return `${codigoCliente}-${consecutivo}`;
+// Número (nombre) de OP — FIJO al crear, jamás editable por reasignación de ejecutivo.
+// Formato confirmado (17-nov-2026): 3 primeros caracteres del RFC del cliente + 3 primeros
+// del ejecutivo de cuenta (ej. OGANAT). Solo OPs nuevas. Si ya existe, se agrega -02, -03…
+// (ver api/_opnombre.js). Si la OP es interna (sin cliente) o el cliente no existe, se
+// conserva el comportamiento previo (número de respaldo OP-xxxx).
+async function _generarNumeroOP(cli, saltos = 0) {
+  if (!cli || !cli.existe) return null;
+  const existentes = (await queryDB('ops', null)).map(o => o.numero);
+  return nombreOPDisponible(baseNombreOP(cli.rfc, cli.ejecCuenta), existentes, saltos);
 }
 
 // Utilidad = cotizado − costos reales de proveedores (Deudas ligadas a la OP) −
@@ -175,7 +178,7 @@ router.post('/', async (req, res) => {
     delete data.cobrado;  // ídem — se calcula siempre a partir de Pagos reales
 
     const cli = await _datosClienteParaOP(data.clienteId);
-    let numeroGenerado = await _generarNumeroOP(data.clienteId, cli.codigo);
+    let numeroGenerado = await _generarNumeroOP(cli);
     if (numeroGenerado) {
       data.numero = numeroGenerado;
       delete data.num; // 'num' tiene prioridad en toRow — no debe pisar el generado
@@ -211,8 +214,8 @@ router.post('/', async (req, res) => {
       try { created = await createRow('ops', toRow(data)); break; }
       catch (err) {
         if (err.status !== 409 || !numeroGenerado || ++intentos > 8) throw err;
-        let nuevo = await _generarNumeroOP(data.clienteId, cli.codigo, extra);
-        if (nuevo === data.numero) nuevo = await _generarNumeroOP(data.clienteId, cli.codigo, ++extra);
+        let nuevo = await _generarNumeroOP(cli, extra);
+        if (nuevo === data.numero) nuevo = await _generarNumeroOP(cli, ++extra);
         data.numero = nuevo;
       }
     }
