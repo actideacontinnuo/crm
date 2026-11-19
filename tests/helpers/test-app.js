@@ -55,9 +55,9 @@ function buildApp() {
     next();
   }
   // Acceso por registro (3 roles) — espeja server.js
-  function rolFilterCliente() {
+  function rolFilterCliente({ verTodoAdministracion = false } = {}) {
     return (req, res, next) => {
-      if (esOficinaTotal(req.user)) {
+      if (esOficinaTotal(req.user) || (verTodoAdministracion && req.user?.role === 'administracion')) {
         if (req.method === 'DELETE' && req.user.role !== 'admin') {
           return res.status(403).json({ error: 'Solo el Admin puede eliminar registros' });
         }
@@ -78,7 +78,7 @@ function buildApp() {
     return res.status(403).json({ error: 'Acceso restringido a Dirección y Administración' });
   }
 
-  app.use('/api/prospectos',   rolFilterCliente());
+  app.use('/api/prospectos',   rolFilterCliente({ verTodoAdministracion: true }));
   app.use('/api/clientes',     rolFilterCliente());
   app.use('/api/ops',          rolFilterCliente());
   app.use('/api/cotizaciones', rolFilterCliente());

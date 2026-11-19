@@ -106,7 +106,7 @@ app.use('/api', auditLogger);
 // Prospectos y Clientes: acceso por REGISTRO según los 3 roles comerciales
 // (Propietario / Ejec. de cuenta / Ejec. asignado), para ejecutivos Y administración.
 // El admin (Dirección) ve todo.
-app.use('/api/prospectos',   rolFilterCliente());
+app.use('/api/prospectos',   rolFilterCliente({ verTodoAdministracion: true }));
 app.use('/api/clientes',     rolFilterCliente());
 // OPs: heredan los 3 roles del cliente (jerarquía Propietario/Ejec.cuenta/Ejec.asignado)
 app.use('/api/ops',          rolFilterCliente());
@@ -175,10 +175,12 @@ function deleteAdminOnly(req, res, next) {
 // Acceso por registro (3 roles) para Prospectos y Clientes. Ejecutivos y
 // administración quedan filtrados a los registros donde su identidad aparece
 // como Propietario, Ejec. de cuenta o Ejec. asignado. Solo el Admin elimina.
-function rolFilterCliente() {
+// verTodoAdministracion (Prospectos, confirmación 17-nov-2026): además de la oficina total, todo el
+// rol administración (Eduardo y Alfredo) ve y edita TODOS los prospectos; solo el admin elimina.
+function rolFilterCliente({ verTodoAdministracion = false } = {}) {
   return (req, res, next) => {
     // Oficina total (Natalia y Oscar): ven y editan todo; solo el admin elimina.
-    if (esOficinaTotal(req.user)) {
+    if (esOficinaTotal(req.user) || (verTodoAdministracion && req.user?.role === 'administracion')) {
       if (req.method === 'DELETE' && req.user.role !== 'admin') {
         return res.status(403).json({ error: 'Solo el Admin puede eliminar registros' });
       }
