@@ -18,7 +18,7 @@ const helmet  = require('helmet');
 const rateLimit = require('express-rate-limit');
 const { authMiddleware } = require('../../middleware/auth');
 const { logAudit, clientIp } = require('../../api/_audit');
-const { esOficinaTotal, identidadRol } = require('../../api/_guard');
+const { esOficinaTotal, identidadRol, altaProveedores } = require('../../api/_guard');
 
 function buildApp() {
   const app = express();
@@ -87,7 +87,7 @@ function buildApp() {
   app.use('/api/pagos',        oficinaOnly);
   app.use('/api/deudas',       oficinaOnly);
   app.use('/api/archivo',      oficinaOnly);
-  app.use('/api/proveedores',  deleteAdminOnly);
+  app.use('/api/proveedores',  altaProveedores, deleteAdminOnly);
   app.use('/api/auditoria',    adminOnly);
   app.use('/api/backup',       adminOnly);
 

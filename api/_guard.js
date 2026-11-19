@@ -43,7 +43,18 @@ function assertRolAccess(req, res, obj) {
   return true;
 }
 
+// Alta de proveedores (confirmación 17-nov-2026, punto 2): pueden dar de alta Alexia, Ximena,
+// Natalia, Óscar, Eduardo y Alfredo — es decir, los roles ejecutivo, administración y admin.
+// Se decide por rol (no por nombre); cualquier otro rol o sesión sin rol queda fuera.
+const ROLES_ALTA_PROVEEDOR = ['admin', 'administracion', 'ejecutivo'];
+function altaProveedores(req, res, next) {
+  if (req.method === 'POST' && !ROLES_ALTA_PROVEEDOR.includes(req.user?.role)) {
+    return res.status(403).json({ error: 'No tienes permiso para dar de alta proveedores' });
+  }
+  next();
+}
+
 module.exports = {
-  esOficinaTotal, identidadRol,
+  esOficinaTotal, identidadRol, altaProveedores,
   perteneceAlRegistro, assertRolAccess,
 };

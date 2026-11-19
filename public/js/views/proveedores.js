@@ -20,8 +20,12 @@ function updateClabeLabel() {
 async function renderProveedores() {
   showSpinner();
   let provs, deudas;
+  // Los ejecutivos dan de alta proveedores pero no ven deudas ni pagos (eso es de Dirección/Óscar).
+  const esEjecutivo = sesionActual()?.role === 'ejecutivo';
+  const btnDeudas = document.querySelector('#view-proveedores .ph-actions .btn-ghost');
+  if (btnDeudas) btnDeudas.style.display = esEjecutivo ? 'none' : '';
   try {
-    [provs, deudas] = await Promise.all([db.proveedores.list(), db.deudas.list().catch(() => [])]);
+    [provs, deudas] = await Promise.all([db.proveedores.list(), esEjecutivo ? [] : db.deudas.list().catch(() => [])]);
   } catch (e) {
     toast('Error al cargar proveedores', 'red');
     return;
@@ -57,7 +61,7 @@ async function renderProveedores() {
       <td><div style="font-size:12px">${esc(p.banco) || '—'}</div><div style="font-family:'JetBrains Mono',monospace;font-size:9px;color:var(--gray400)">${esc(p.clabe) || '—'}</div></td>
       <td><span class="tag tag-${condTag}">${(p.cond || '—').toUpperCase()}</span></td>
       <td>${p.emiteFactura ? '<span class="tag tag-green">SÍ ✓</span>' : '<span class="tag tag-gray">NO</span>'}</td>
-      <td>${totalDeuda
+      <td>${esEjecutivo ? '<span style="color:var(--gray400)">—</span>' : totalDeuda
         ? `<button class="btn btn-ghost btn-xs" style="color:var(--amber);border-color:var(--amber-bdr)" onclick="event.stopPropagation();openM('deudas')">${fmx(totalDeuda)}</button>`
         : '<span class="tag tag-green">Sin deuda ✓</span>'}</td>
       <td><button class="btn btn-ghost btn-xs" onclick="event.stopPropagation();openDetalleProveedor('${p.id}')">Ver</button></td>
