@@ -54,7 +54,26 @@ function altaProveedores(req, res, next) {
   next();
 }
 
+// Pagos a proveedores por proyecto (confirmación 17-nov-2026, punto 3):
+//  - Oficina total (Natalia y Óscar): todo, como hasta ahora (Óscar registra los pagos realizados);
+//    eliminar sigue siendo solo del admin.
+//  - Ejecutivos (Ximena y Alexia): solo REGISTRAR la cotización inicial de un proveedor dentro de
+//    un proyecto suyo (POST /) y ver lo de sus proyectos (GET /). Abonar pagos, editar o eliminar no.
+//  - Cualquier otro rol: sin acceso (igual que antes).
+function accesoDeudas(req, res, next) {
+  const user = req.user;
+  if (esOficinaTotal(user)) {
+    if (req.method === 'DELETE' && user.role !== 'admin') return res.status(403).json({ error: 'Solo el Admin puede eliminar registros' });
+    return next();
+  }
+  if (user?.role === 'ejecutivo' && req.path === '/' && (req.method === 'POST' || req.method === 'GET')) {
+    req.rolFilter = identidadRol(user); // el router acota a las OPs donde aparece esta identidad
+    return next();
+  }
+  return res.status(403).json({ error: 'Acceso restringido a Dirección y Administración' });
+}
+
 module.exports = {
-  esOficinaTotal, identidadRol, altaProveedores,
+  esOficinaTotal, identidadRol, altaProveedores, accesoDeudas,
   perteneceAlRegistro, assertRolAccess,
 };

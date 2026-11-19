@@ -286,6 +286,8 @@ async function openEDR(id) {
   }
 
   STATE.selOP = id;
+  const btnProv = document.getElementById('edr-btn-prov');
+  if (btnProv) btnProv.textContent = sesionActual()?.role === 'ejecutivo' ? '+ Registrar cotización de proveedor' : '+ Registrar pago a proveedor';
   const provMap = Object.fromEntries(proveedores.map(p => [p.id, p]));
 
   document.getElementById('edr-num').textContent   = o.numero + ' · ESTADO DE RESULTADOS';
@@ -300,7 +302,8 @@ async function openEDR(id) {
         const cotizacion = efectivoDeuda(d);
         const pagado = d.pagadoConIva || 0;
         const debemos = d.debemosConIva ?? 0;
-        return `<tr style="cursor:${debemos > 0 ? 'pointer' : 'default'}" onclick="${debemos > 0 ? `abrirAbonoDeuda('${d.id}')` : ''}">
+        const abonable = debemos > 0 && sesionActual()?.role !== 'ejecutivo'; // registrar pagos = Óscar/Dirección
+        return `<tr style="cursor:${abonable ? 'pointer' : 'default'}" onclick="${abonable ? `abrirAbonoDeuda('${d.id}')` : ''}">
           <td>${esc(pv.nombre) || '—'}<div style="font-size:10px;color:var(--gray400)">${esc(d.concepto)}</div></td>
           <td style="text-align:right" class="mono">${fmx(cotizacion)}</td>
           <td style="text-align:right;color:var(--green)" class="mono">${fmx(pagado)}</td>

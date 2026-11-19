@@ -34,10 +34,11 @@ const DEUDA_VALIDA = {
 };
 
 describe('Control de acceso', () => {
-  test('ejecutivo NO puede ver deudas (403)', async () => {
+  test('ejecutivo solo ve las deudas de sus proyectos (sin proyectos → lista vacía)', async () => {
     const res = await request(app).get('/api/deudas')
       .set('Authorization', `Bearer ${ejecToken()}`);
-    expect(res.status).toBe(403);
+    expect(res.status).toBe(200);
+    expect(res.body).toEqual([]);
   });
 
   test('admin puede listar deudas', async () => {

@@ -9,7 +9,7 @@ const path      = require('path');
 const rateLimit = require('express-rate-limit');
 const { authMiddleware } = require('./middleware/auth');
 const { logAudit, clientIp } = require('./api/_audit');
-const { esOficinaTotal, identidadRol, altaProveedores } = require('./api/_guard');
+const { esOficinaTotal, identidadRol, altaProveedores, accesoDeudas } = require('./api/_guard');
 
 if (!process.env.JWT_SECRET) {
   console.warn('\n⚠️  ADVERTENCIA: JWT_SECRET no está configurada. Configúrala en .env / Railway antes de producción.\n');
@@ -120,7 +120,7 @@ app.use('/api/tickets',      rolFilterCliente());
 // Pagos y control de pagos (deudas a proveedores): Dirección + Oscar (oficina total).
 // Oscar gestiona todo desde el CRM sin entrar a la base de datos; eliminar sigue siendo solo admin.
 app.use('/api/pagos',        oficinaOnly);
-app.use('/api/deudas',       oficinaOnly);
+app.use('/api/deudas',       accesoDeudas);
 app.use('/api/archivo',      oficinaOnly);
 
 // Proveedores: cualquiera ve/edita, pero solo Admin puede eliminar

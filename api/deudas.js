@@ -1,6 +1,7 @@
 const express = require('express');
 const router = express.Router();
-const { queryDB, createRow, updateRow, transaccion } = require('./db');
+const { queryDB, getRow, createRow, updateRow, transaccion } = require('./db');
+const { perteneceAlRegistro } = require('./_guard');
 
 // IVA mexicano. El gasto de proveedor se CAPTURA con IVA (como la factura) y el
 // Estado de Resultados trabaja en NETO (costo, venta y utilidad, todo sin IVA).
@@ -71,7 +72,11 @@ function toRow(data) {
 
 router.get('/', async (req, res) => {
   try {
-    const rows = await queryDB('deudas', null, { field: 'fechaAcordada', direction: 'ascending' });
+    let rows = await queryDB('deudas', null, { field: 'fechaAcordada', direction: 'ascending' });
+    if (req.rolFilter) { // ejecutivo: solo las deudas de las OPs donde él aparece
+      const propias = new Set((await queryDB('ops', null)).filter(o => perteneceAlRegistro(o, req.rolFilter)).map(o => o.id));
+      rows = rows.filter(d => propias.has(d.opId));
+    }
     res.json(rows.map(toObj));
   } catch (err) { res.status(err.status || 500).json({ error: err.message }); }
 });
@@ -80,6 +85,10 @@ router.get('/', async (req, res) => {
 // pagos posteriores NUNCA vuelven a llamar aquí: van por POST /:id/abonar.
 router.post('/', async (req, res) => {
   try {
+    if (req.rolFilter) { // ejecutivo: solo dentro de un proyecto (OP) suyo
+      if (!req.body?.opId) return res.status(400).json({ error: 'Selecciona el proyecto (OP) al que pertenece la cotización del proveedor' });
+      if (!perteneceAlRegistro(await getRow('ops', req.body.opId), req.rolFilter)) return res.status(403).json({ error: 'No tienes permiso para registrar proveedores en este proyecto' });
+    }
     const row = toRow(req.body);
     row.pagadoConIva = 0;
     row.pagado       = 0;

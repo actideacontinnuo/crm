@@ -50,17 +50,17 @@ describe('GET /api/pagos — oficina total', () => {
 });
 
 // ── Deudas: solo admin ────────────────────────────────────
-describe('GET /api/deudas — solo admin', () => {
+describe('GET /api/deudas — oficina total; el ejecutivo solo ve lo de sus proyectos', () => {
   test('admin → 200', async () => {
     const res = await request(app).get('/api/deudas')
       .set('Authorization', `Bearer ${token('admin')}`);
     expect(res.status).toBe(200);
   });
 
-  test('ejecutivo → 403', async () => {
+  test('ejecutivo → 200 (acotado a sus proyectos)', async () => {
     const res = await request(app).get('/api/deudas')
       .set('Authorization', `Bearer ${token('ejecutivo')}`);
-    expect(res.status).toBe(403);
+    expect(res.status).toBe(200);
   });
 });
 

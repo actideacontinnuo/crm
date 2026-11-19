@@ -332,7 +332,8 @@ async function saveDeuda() {
     ['nd-concepto','nd-monto','nd-fecha'].forEach(id => { const el = document.getElementById(id); if (el) el.value = ''; });
     const prev = document.getElementById('nd-iva-prev'); if (prev) { prev.style.display = 'none'; prev.innerHTML = ''; }
     toast('✓ Deuda registrada');
-    openM('deudas');
+    if (sesionActual()?.role === 'ejecutivo') { if (opId) openEDR(opId); } // los ejecutivos vuelven al proyecto
+    else openM('deudas');
   } catch (e) {
     toast('Error al guardar deuda: ' + e.message, 'red');
   } finally {

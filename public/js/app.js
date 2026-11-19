@@ -716,7 +716,8 @@ async function _refreshDeudaSelects() {
   if (sp) sp.innerHTML = provs.map(p => `<option value="${p.id}">${esc(p.nombre)}</option>`).join('');
   const so = document.getElementById('nd-op');
   if (so) {
-    so.innerHTML = '<option value="">— Sin OP —</option>' + ops.map(o => `<option value="${o.id}">${esc(o.numero)} — ${esc(o.desc)}</option>`).join('');
+    // Los ejecutivos registran la cotización dentro de un proyecto: sin opción "Sin OP".
+    so.innerHTML = (sesionActual()?.role === 'ejecutivo' ? '' : '<option value="">— Sin OP —</option>') + ops.map(o => `<option value="${o.id}">${esc(o.numero)} — ${esc(o.desc)}</option>`).join('');
     if (_deudaPrefillOpId) { so.value = _deudaPrefillOpId; _deudaPrefillOpId = null; }
   }
 }
