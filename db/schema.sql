@@ -447,3 +447,11 @@ do $$ begin
     create trigger trg_updated_at before update on mkt_piezas for each row execute function set_updated_at();
   end if;
 end $$;
+
+-- Marketing · parrilla mensual (ver db/migrations/001_marketing_parrilla.up.sql)
+alter table mkt_piezas add column if not exists fecha_publicacion date;          -- día sugerido/elegido para publicar
+alter table mkt_piezas add column if not exists hora_publicacion  text;          -- 'HH:MM' (hora de México)
+alter table mkt_piezas add column if not exists canal             text not null default 'instagram';
+alter table mkt_piezas add column if not exists sugerencia        text;          -- por qué se sugiere esa fecha/hora
+alter table mkt_piezas add column if not exists origen_sugerido   text;          -- 'propia' (foto/video de Actidea) | 'ia' (Higgsfield)
+create index if not exists idx_mkt_piezas_fecha on mkt_piezas(fecha_publicacion) where deleted_at is null;

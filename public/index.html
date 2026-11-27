@@ -21,7 +21,7 @@
 </style>
 <link rel="stylesheet" href="/css/main.css?v=2">
 <link rel="stylesheet" href="/css/responsive.css?v=3">
-<link rel="stylesheet" href="/css/marketing.css?v=1">
+<link rel="stylesheet" href="/css/marketing.css?v=2">
 </head>
 <body>
 
@@ -1085,6 +1085,51 @@
     <div id="ab-iva-prev" style="display:none;background:var(--green-dim);border:1px solid var(--green-bdr);border-radius:9px;padding:10px 12px;font-family:'JetBrains Mono',monospace;font-size:12px"></div>
   </div>
   <div class="modal-footer"><button class="btn btn-ghost" onclick="closeM('abono-deuda')">Cancelar</button><button class="btn btn-primary" onclick="guardarAbonoDeuda()">Registrar Abono</button></div>
+</div></div>
+
+<!-- MARKETING: pieza abierta desde el calendario -->
+<div class="modal-overlay" id="m-mk-pieza" onclick="mkCerrarPieza()">
+<div class="modal" onclick="event.stopPropagation()" style="width:min(96vw,430px)">
+  <div class="modal-hdr"><div><div class="modal-eye">MARKETING</div><div class="modal-title">Publicación</div></div><button class="modal-close" onclick="mkCerrarPieza()">✕</button></div>
+  <div class="modal-body" id="mk-pieza-body" style="padding:0"></div>
+</div></div>
+
+<!-- MARKETING: generar la parrilla del mes con IA -->
+<div class="modal-overlay" id="m-mk-parrilla" onclick="closeM('mk-parrilla')">
+<div class="modal" onclick="event.stopPropagation()" style="width:min(96vw,520px)">
+  <div class="modal-hdr"><div><div class="modal-eye">MARKETING · IA</div><div class="modal-title">Generar parrilla del mes</div></div><button class="modal-close" onclick="closeM('mk-parrilla')">✕</button></div>
+  <div class="modal-body">
+    <div class="fgrid">
+      <div class="fg"><label class="fl">MES</label><input class="fi" type="month" id="mkp-mes"></div>
+      <div class="fg"><label class="fl">PUBLICACIONES</label><input class="fi" type="number" id="mkp-cant" min="1" max="31" value="12"></div>
+    </div>
+    <div class="fg"><label class="fl">IDEAS CON ARTE DE IA</label>
+      <select class="fsel-full" id="mkp-ia"><option value="0">Ninguna (todo con mi contenido)</option><option value="25">Pocas (25%)</option><option value="40" selected>Mezcla (40%)</option><option value="60">Muchas (60%)</option><option value="100">Todas</option></select>
+      <div style="font-size:11px;color:var(--gray400);margin-top:5px">Las demás serán ideas para subir tus fotos o videos de eventos realizados.</div></div>
+    <div class="fg"><label class="fl">INDICACIONES PARA ESTE MES <span style="color:var(--gray400)">(opcional)</span></label><textarea class="fta" id="mkp-notas" rows="3" placeholder="Ej.: enfócate en producción para fin de año, menciona Danone…"></textarea></div>
+    <div style="font-size:11.5px;color:var(--gray400)">La IA propone el tema, el texto del arte, el copy y los hashtags; las fechas y horarios se reparten entre semana como sugerencia y puedes cambiarlos.</div>
+  </div>
+  <div class="modal-footer"><button class="btn btn-ghost" onclick="closeM('mk-parrilla')">Cancelar</button><button class="btn btn-primary" id="mkp-go" onclick="mkGenerarParrilla()">Generar parrilla</button></div>
+</div></div>
+
+<!-- MARKETING: subir contenido propio (foto o video) -->
+<div class="modal-overlay" id="m-mk-subir" onclick="closeM('mk-subir')">
+<div class="modal" onclick="event.stopPropagation()" style="width:min(96vw,520px)">
+  <div class="modal-hdr"><div><div class="modal-eye">MARKETING</div><div class="modal-title">Subir mi contenido</div></div><button class="modal-close" onclick="closeM('mk-subir')">✕</button></div>
+  <div class="modal-body">
+    <div class="fg"><label class="fl">FOTO O VIDEO <span style="color:var(--gray400)">(JPG, PNG, WebP, MP4 o MOV · máx. 50 MB)</span></label><input class="fi" type="file" id="mks-archivo" accept="image/jpeg,image/png,image/webp,video/mp4,video/quicktime"></div>
+    <div class="fgrid">
+      <div class="fg"><label class="fl">FORMATO</label><select class="fsel-full" id="mks-formato"><option value="post">Post (4:5)</option><option value="historia">Historia (9:16)</option><option value="cuadrado">Cuadrado (1:1)</option></select></div>
+      <div class="fg"><label class="fl">DISEÑO DE LA AGENCIA <span style="color:var(--gray400)">(solo fotos)</span></label><select class="fsel-full" id="mks-pl"></select></div>
+    </div>
+    <div class="fg"><label class="fl">TEXTO DEL ARTE <span style="color:var(--gray400)">(si eliges un diseño)</span></label><input class="fi" id="mks-texto" maxlength="300" placeholder="EL PROBLEMA NO ES LA IDEA. **ES LA EJECUCIÓN.**"></div>
+    <div class="fg"><label class="fl">DE QUÉ TRATA <span style="color:var(--gray400)">(ayuda a escribir el copy)</span></label><input class="fi" id="mks-tema" maxlength="300" placeholder="Ej.: montaje del evento de lanzamiento de…"></div>
+    <div class="fgrid">
+      <div class="fg"><label class="fl">FECHA <span style="color:var(--gray400)">(opcional)</span></label><input class="fi" type="date" id="mks-fecha"></div>
+      <div class="fg"><label class="fl">HORA <span style="color:var(--gray400)">(opcional)</span></label><input class="fi" type="time" id="mks-hora"></div>
+    </div>
+  </div>
+  <div class="modal-footer"><button class="btn btn-ghost" onclick="closeM('mk-subir')">Cancelar</button><button class="btn btn-primary" onclick="mkSubirContenido()">Agregar a la parrilla</button></div>
 </div></div>
 
 <!-- MODAL OBJETIVOS -->
